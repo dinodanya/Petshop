@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>PetCare Perú — Dashboard de Predicción de Churn</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600;700&display=swap');
+:root{--bg:#0D1117;--surface:#161B22;--surface2:#1C2333;--border:#30363D;--accent:#3FB68B;--accent2:#F5A623;--danger:#E05252;--text:#E6EDF3;--muted:#8B949E;--r:10px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;min-height:100vh}
+header{background:linear-gradient(135deg,#0D2B1F,#0D1117);border-bottom:1px solid var(--border);padding:16px 28px;display:flex;align-items:center;justify-content:space-between}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:40px;height:40px;border-radius:9px;background:linear-gradient(135deg,var(--accent),#2A8A68);display:flex;align-items:center;justify-content:center;font-size:19px}
+.logo h1{font-size:17px;font-weight:700;line-height:1.1}
+.logo p{font-size:10px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-top:2px}
+.hbadge{background:rgba(63,182,139,.12);border:1px solid rgba(63,182,139,.3);color:var(--accent);font-family:'DM Mono',monospace;font-size:10px;padding:4px 12px;border-radius:20px}
+.main{max-width:1280px;margin:0 auto;padding:24px 20px}
+.slbl{display:flex;align-items:center;gap:8px;font-family:'DM Mono',monospace;font-size:10px;font-weight:500;color:var(--accent);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:12px}
+.slbl::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* FILTER BAR */
+.filter-bar{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:14px 18px;margin-bottom:20px;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.filter-bar label{font-size:10px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-right:6px}
+.filter-bar select{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:6px 10px;font-size:12px;font-family:'DM Sans',sans-serif;outline:none;cursor:pointer}
+.filter-bar select:focus{border-color:var(--accent)}
+.filter-note{font-size:11px;color:var(--muted);margin-left:auto}
+
+/* KPI */
+.kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:16px;position:relative;overflow:hidden;transition:border-color .2s}
+.kpi:hover{border-color:var(--accent)}
+.kbar{position:absolute;left:0;top:0;bottom:0;width:3px}
+.klbl{font-size:10px;color:var(--muted);letter-spacing:.5px;text-transform:uppercase;margin-bottom:7px}
+.kval{font-family:'DM Mono',monospace;font-size:26px;font-weight:500;line-height:1}
+.ksub{font-size:11px;color:var(--muted);margin-top:5px}
+.kdelta{font-size:11px;margin-top:4px;font-weight:600}
+.kbadge{display:inline-block;font-size:9px;font-weight:600;padding:2px 7px;border-radius:4px;margin-top:7px}
+.br{background:rgba(224,82,82,.15);color:#E05252}
+.bg{background:rgba(63,182,139,.15);color:var(--accent)}
+.ba{background:rgba(245,166,35,.15);color:var(--accent2)}
+
+/* CARDS */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);padding:18px}
+.ctit{font-size:12px;font-weight:700;color:var(--text);margin-bottom:14px;letter-spacing:.2px}
+.ctit-affirm{font-size:12px;font-weight:700;color:var(--accent);margin-bottom:14px}
+
+/* BARS */
+.bg2{background:var(--surface2);border-radius:4px;height:9px;overflow:hidden}
+.bf{height:100%;border-radius:4px;transition:width .9s ease}
+.blbl{font-size:11px;color:var(--muted);margin-bottom:3px;display:flex;justify-content:space-between}
+.bgrp{margin-bottom:11px}
+
+/* TREND CHART */
+canvas{border-radius:7px;display:block}
+
+/* MODEL METRICS */
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mbox{background:var(--surface2);border-radius:7px;padding:12px;text-align:center}
+.mval{font-family:'DM Mono',monospace;font-size:20px;font-weight:500;color:var(--accent);line-height:1}
+.mlbl{font-size:10px;color:var(--muted);margin-top:3px;text-transform:uppercase;letter-spacing:.4px}
+
+/* CM */
+.cm-head{display:grid;grid-template-columns:18px 1fr 1fr;gap:2px;margin-bottom:2px}
+.cm-head span{font-size:9px;color:var(--muted);text-align:center;letter-spacing:.4px}
+.cm-body{display:grid;grid-template-columns:18px 1fr 1fr;gap:2px}
+.cm-ax{font-size:9px;color:var(--muted);writing-mode:vertical-lr;transform:rotate(180deg);text-align:center;letter-spacing:.4px}
+.cm-cell{border-radius:6px;padding:11px 6px;text-align:center}
+.cm-tn{background:rgba(63,182,139,.18)}.cm-fp{background:rgba(224,82,82,.1)}.cm-fn{background:rgba(245,166,35,.1)}.cm-tp{background:rgba(63,182,139,.3)}
+.cm-n{font-family:'DM Mono',monospace;font-size:19px;font-weight:500}
+.cm-t{font-size:9px;color:var(--muted);margin-top:2px}
+
+/* FEATURES */
+.fr{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.fn{font-size:10px;color:var(--muted);width:150px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ft{flex:1;background:var(--surface2);border-radius:3px;height:6px;overflow:hidden}
+.fb{height:100%;border-radius:3px}
+.fv{font-family:'DM Mono',monospace;font-size:10px;width:40px;text-align:right}
+
+/* NARRATIVA */
+.narr{background:linear-gradient(135deg,#0D2B1F,#0D1117);border:1px solid rgba(63,182,139,.25);border-radius:var(--r);padding:20px;margin-bottom:22px}
+.scr-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px}
+.scr{background:rgba(255,255,255,.02);border-radius:7px;padding:14px;border-left:3px solid}
+.scr.s{border-color:#3FB68B}.scr.c{border-color:#E05252}.scr.r{border-color:#F5A623}
+.scr-l{font-family:'DM Mono',monospace;font-size:19px;font-weight:500;margin-bottom:5px}
+.scr.s .scr-l{color:#3FB68B}.scr.c .scr-l{color:#E05252}.scr.r .scr-l{color:#F5A623}
+.scr-tit{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:6px}
+.scr-txt{font-size:11px;color:#C9D1D9;line-height:1.65}
+
+/* PREDICTOR */
+.pred-card{background:var(--surface);border:1px solid rgba(63,182,139,.2);border-radius:var(--r);padding:22px;margin-bottom:22px}
+.pgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.fg label{display:block;font-size:10px;color:var(--muted);letter-spacing:.4px;text-transform:uppercase;margin-bottom:4px}
+.fg select,.fg input{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:5px;padding:7px 9px;font-size:12px;font-family:'DM Sans',sans-serif;outline:none}
+.fg select:focus,.fg input:focus{border-color:var(--accent)}
+.pbtn{background:linear-gradient(135deg,var(--accent),#2A8A68);color:#fff;border:none;border-radius:7px;padding:11px 24px;font-size:13px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif}
+.pbtn:hover{opacity:.87}
+.pres{margin-top:16px;border-radius:9px;padding:18px 22px;display:none;border:1px solid}
+.pres.show{display:block}
+.pres.lo{background:rgba(63,182,139,.07);border-color:rgba(63,182,139,.25)}
+.pres.hi{background:rgba(224,82,82,.07);border-color:rgba(224,82,82,.25)}
+.prow{display:flex;align-items:center;gap:14px}
+.ppct{font-family:'DM Mono',monospace;font-size:38px;font-weight:500;line-height:1}
+.lo .ppct{color:var(--accent)}.hi .ppct{color:var(--danger)}
+.pgtr{background:var(--surface2);border-radius:5px;height:10px;overflow:hidden;margin-bottom:5px}
+.pgf{height:100%;border-radius:5px;transition:width .6s ease}
+.lo .pgf{background:linear-gradient(90deg,#2A8A68,var(--accent))}.hi .pgf{background:linear-gradient(90deg,#B03030,var(--danger))}
+.pverd{font-size:13px;font-weight:600;margin-bottom:3px}
+.pfact{font-size:11px;color:var(--muted);margin-top:10px}
+.ptag{display:inline-block;background:rgba(255,255,255,.05);border-radius:3px;padding:2px 7px;margin:2px 3px 2px 0;font-size:10px}
+footer{text-align:center;padding:16px;color:var(--muted);font-size:10px;border-top:1px solid var(--border);font-family:'DM Mono',monospace;letter-spacing:.4px}
+
+/* TRES COL */
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:18px}
+
+@media(max-width:900px){
+  .kpi-grid,.three{grid-template-columns:1fr 1fr}
+  .two,.scr-grid,.pgrid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🐾</div>
+    <div>
+      <h1>PetCare Perú</h1>
+      <p>Dashboard de predicción de churn</p>
+    </div>
+  </div>
+  <div class="hbadge">CRISP-DM · Regresión Logística · ROC-AUC 0.68</div>
+</header>
+
+<div class="main">
+
+  <!-- FILTRO INTERACTIVO -->
+  <div class="slbl">Segmentador interactivo</div>
+  <div class="filter-bar">
+    <div>
+      <label>Tipo de contrato</label>
+      <select id="f_contrato" onchange="applyFilter()">
+        <option value="Todos">Todos</option>
+        <option value="Mensual">Mensual</option>
+        <option value="Semestral">Semestral</option>
+        <option value="Anual">Anual</option>
+      </select>
+    </div>
+    <div>
+      <label>Plan de alimentación</label>
+      <select id="f_plan" onchange="applyFilter()">
+        <option value="Todos">Todos</option>
+        <option value="Básico">Básico</option>
+        <option value="Premium">Premium</option>
+        <option value="Veterinario">Veterinario</option>
+      </select>
+    </div>
+    <div>
+      <label>Tipo de mascota</label>
+      <select id="f_mascota" onchange="applyFilter()">
+        <option value="Todos">Todos</option>
+        <option value="Perro">Perro</option>
+        <option value="Gato">Gato</option>
+        <option value="Ambos">Ambos</option>
+      </select>
+    </div>
+    <div>
+      <label>App de seguimiento</label>
+      <select id="f_app" onchange="applyFilter()">
+        <option value="Todos">Todos</option>
+        <option value="Sí">Con app</option>
+        <option value="No">Sin app</option>
+      </select>
+    </div>
+    <span class="filter-note" id="filter-note">Mostrando: 500 clientes · churn 24.8%</span>
+  </div>
+
+  <!-- KPIs -->
+  <div class="slbl">KPIs ejecutivos</div>
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kbar" style="background:var(--danger)"></div>
+      <div class="klbl">Tasa de churn</div>
+      <div class="kval" style="color:var(--danger)" id="k1v">24.8%</div>
+      <div class="ksub" id="k1s">124 de 500 clientes</div>
+      <div class="kdelta" id="k1d" style="color:#E05252">▲ +1.6 pp vs período anterior</div>
+      <span class="kbadge br">Meta: ≤ 15%</span>
+    </div>
+    <div class="kpi">
+      <div class="kbar" style="background:var(--danger)"></div>
+      <div class="klbl">Ingreso mensual en riesgo</div>
+      <div class="kval" style="color:var(--danger)" id="k2v">S/ 8,718</div>
+      <div class="ksub" id="k2s">De S/ 35,272 totales</div>
+      <div class="kdelta" style="color:#3FB68B">▼ -S/ 11 vs período anterior</div>
+      <span class="kbadge br">24.7% del portafolio</span>
+    </div>
+    <div class="kpi">
+      <div class="kbar" style="background:var(--accent2)"></div>
+      <div class="klbl">Churn contrato mensual</div>
+      <div class="kval" style="color:var(--accent2)" id="k3v">34.9%</div>
+      <div class="ksub" id="k3s">88 de 252 clientes</div>
+      <div class="kdelta" style="color:#3FB68B">▼ -0.2 pp vs período anterior</div>
+      <span class="kbadge ba">Segmento crítico</span>
+    </div>
+    <div class="kpi">
+      <div class="kbar" style="background:var(--accent)"></div>
+      <div class="klbl">Tasa de retención</div>
+      <div class="kval" style="color:var(--accent)" id="k4v">75.2%</div>
+      <div class="ksub" id="k4s">376 clientes retenidos</div>
+      <div class="kdelta" style="color:#E05252">▲ -1.6 pp vs período anterior</div>
+      <span class="kbadge bg">Contrato anual: 91.1%</span>
+    </div>
+  </div>
+
+  <!-- VISUALIZACIONES -->
+  <div class="slbl">Análisis descriptivo</div>
+  <div class="two">
+    <!-- Distribución -->
+    <div class="card">
+      <div class="ctit-affirm">El contrato mensual concentra el mayor riesgo de abandono</div>
+      <div id="bars-contrato">
+        <div class="bgrp">
+          <div class="blbl"><span>Mensual</span><span style="color:#E05252;font-family:'DM Mono',monospace" id="b1r">34.9%</span></div>
+          <div class="bg2"><div class="bf" id="b1" style="width:0%;background:#E05252" data-w="69.8"></div></div>
+        </div>
+        <div class="bgrp">
+          <div class="blbl"><span>Semestral</span><span style="color:#F5A623;font-family:'DM Mono',monospace" id="b2r">18.4%</span></div>
+          <div class="bg2"><div class="bf" id="b2" style="width:0%;background:#F5A623" data-w="36.8"></div></div>
+        </div>
+        <div class="bgrp">
+          <div class="blbl"><span>Anual</span><span style="color:#3FB68B;font-family:'DM Mono',monospace" id="b3r">8.9%</span></div>
+          <div class="bg2"><div class="bf" id="b3" style="width:0%;background:#3FB68B" data-w="17.8"></div></div>
+        </div>
+      </div>
+      <div style="margin-top:16px">
+        <div class="ctit" style="margin-bottom:10px;font-size:11px;color:var(--muted)">Por plan de alimentación</div>
+        <div class="bgrp">
+          <div class="blbl"><span id="pb1l">Básico</span><span style="color:#F5A623;font-family:'DM Mono',monospace" id="pb1r">27.4%</span></div>
+          <div class="bg2"><div class="bf" id="pb1" style="width:0%;background:#F5A623" data-w="54.8"></div></div>
+        </div>
+        <div class="bgrp">
+          <div class="blbl"><span id="pb2l">Premium</span><span style="color:#3FB68B;font-family:'DM Mono',monospace" id="pb2r">17.5%</span></div>
+          <div class="bg2"><div class="bf" id="pb2" style="width:0%;background:#3FB68B" data-w="35"></div></div>
+        </div>
+        <div class="bgrp">
+          <div class="blbl"><span id="pb3l">Veterinario</span><span style="color:#E05252;font-family:'DM Mono',monospace" id="pb3r">36.5%</span></div>
+          <div class="bg2"><div class="bf" id="pb3" style="width:0%;background:#E05252" data-w="73"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tendencia temporal -->
+    <div class="card">
+      <div class="ctit-affirm">El churn es más alto en los primeros 12 meses de suscripción</div>
+      <canvas id="trendCanvas" width="480" height="220"></canvas>
+      <div style="margin-top:10px;font-size:10px;color:var(--muted)">
+        Eje X: antigüedad del cliente (meses) · Eje Y: tasa de churn (%) · Línea base global: 24.8%
+      </div>
+    </div>
+  </div>
+
+  <!-- Churn mascota + segmento crítico -->
+  <div class="two" style="margin-bottom:22px">
+    <div class="card">
+      <div class="ctit-affirm">Los dueños de perros representan el mayor volumen de churn</div>
+      <div class="bgrp">
+        <div class="blbl"><span>Perro (280)</span><span style="color:#F5A623;font-family:'DM Mono',monospace">26.4%</span></div>
+        <div class="bg2"><div class="bf" style="width:0%;background:#F5A623" data-w="52.8"></div></div>
+      </div>
+      <div class="bgrp">
+        <div class="blbl"><span>Gato (140)</span><span style="color:#F5A623;font-family:'DM Mono',monospace">24.3%</span></div>
+        <div class="bg2"><div class="bf" style="width:0%;background:#F5A623" data-w="48.6"></div></div>
+      </div>
+      <div class="bgrp">
+        <div class="blbl"><span>Ambos (80)</span><span style="color:#3FB68B;font-family:'DM Mono',monospace">20.0%</span></div>
+        <div class="bg2"><div class="bf" style="width:0%;background:#3FB68B" data-w="40"></div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ctit-affirm">Sin app de seguimiento, el abandono se duplica en contratos mensuales</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px">
+        <div style="background:rgba(224,82,82,.08);border:1px solid rgba(224,82,82,.2);border-radius:8px;padding:14px;text-align:center">
+          <div style="font-size:10px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px">Mensual SIN app</div>
+          <div style="font-family:'DM Mono',monospace;font-size:28px;color:#E05252;font-weight:500">40.0%</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:4px">110 clientes</div>
+        </div>
+        <div style="background:rgba(63,182,139,.08);border:1px solid rgba(63,182,139,.2);border-radius:8px;padding:14px;text-align:center">
+          <div style="font-size:10px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px">Mensual CON app</div>
+          <div style="font-family:'DM Mono',monospace;font-size:28px;color:#3FB68B;font-weight:500">28.0%</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:4px">142 clientes</div>
+        </div>
+        <div style="background:rgba(224,82,82,.12);border:1px solid rgba(224,82,82,.3);border-radius:8px;padding:14px;text-align:center;grid-column:1/-1">
+          <div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px">Segmento más crítico: Mensual + Veterinario</div>
+          <div style="font-family:'DM Mono',monospace;font-size:32px;color:#E05252;font-weight:500">51.3%</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">39 clientes · mayor prioridad de retención</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODELO PREDICTIVO -->
+  <div class="slbl">Modelo predictivo — Regresión Logística (CRISP-DM)</div>
+  <div class="three">
+    <div class="card">
+      <div class="ctit">Métricas del modelo</div>
+      <div class="mgrid">
+        <div class="mbox"><div class="mval">0.68</div><div class="mlbl">ROC-AUC</div></div>
+        <div class="mbox"><div class="mval">80.0%</div><div class="mlbl">Accuracy</div></div>
+        <div class="mbox"><div class="mval" style="color:var(--accent2)">70.0%</div><div class="mlbl">Precisión</div></div>
+        <div class="mbox"><div class="mval" style="color:var(--accent2)">29.2%</div><div class="mlbl">Recall</div></div>
+      </div>
+      <div style="margin-top:10px;padding:10px;background:rgba(245,166,35,.06);border-radius:6px;border:1px solid rgba(245,166,35,.15)">
+        <div style="font-size:10px;color:var(--muted);margin-bottom:3px">F1-Score (clase churn)</div>
+        <div style="font-family:'DM Mono',monospace;font-size:18px;color:var(--accent2)">0.41</div>
+        <div style="font-size:10px;color:var(--muted);margin-top:3px">n_test=100 · n_train=400 · random_state=42</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ctit">Matriz de confusión</div>
+      <div style="font-size:9px;color:var(--muted);text-align:center;margin-bottom:6px;letter-spacing:.4px">PREDICCIÓN →</div>
+      <div class="cm-head"><div></div><span style="color:var(--accent)">NO</span><span style="color:var(--danger)">SÍ</span></div>
+      <div class="cm-body">
+        <div class="cm-ax">REAL</div>
+        <div class="cm-cell cm-tn"><div class="cm-n" style="color:var(--accent)">73</div><div class="cm-t">Verdadero Neg.</div></div>
+        <div class="cm-cell cm-fp"><div class="cm-n" style="color:var(--danger)">3</div><div class="cm-t">Falso Pos.</div></div>
+        <div class="cm-cell cm-fn"><div class="cm-n" style="color:var(--accent2)">17</div><div class="cm-t">Falso Neg.</div></div>
+        <div class="cm-cell cm-tp"><div class="cm-n" style="color:var(--accent)">7</div><div class="cm-t">Verdadero Pos.</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ctit">Curva ROC (AUC = 0.68)</div>
+      <canvas id="rocCanvas" width="260" height="200"></canvas>
+    </div>
+  </div>
+
+  <!-- FEATURES -->
+  <div class="card" style="margin-bottom:22px">
+    <div class="ctit-affirm">El tipo de contrato y el plan son los principales impulsores del churn</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;margin-top:6px">
+      <div>
+        <div class="fr"><div class="fn">Contrato Mensual</div><div class="ft"><div class="fb" style="width:0%;background:#E05252" data-w="100"></div></div><div class="fv" style="color:#E05252">+0.80</div></div>
+        <div class="fr"><div class="fn">Plan Veterinario</div><div class="ft"><div class="fb" style="width:0%;background:#E05252" data-w="76.7"></div></div><div class="fv" style="color:#E05252">+0.61</div></div>
+        <div class="fr"><div class="fn">Delivery Express</div><div class="ft"><div class="fb" style="width:0%;background:#F5A623" data-w="31.8"></div></div><div class="fv" style="color:#F5A623">+0.26</div></div>
+        <div class="fr"><div class="fn">Consulta Vet.</div><div class="ft"><div class="fb" style="width:0%;background:#F5A623" data-w="31.6"></div></div><div class="fv" style="color:#F5A623">+0.25</div></div>
+      </div>
+      <div>
+        <div class="fr"><div class="fn">Cargo Mensual</div><div class="ft"><div class="fb" style="width:0%;background:#3FB68B" data-w="49.1"></div></div><div class="fv" style="color:#3FB68B">-0.39</div></div>
+        <div class="fr"><div class="fn">Tarjeta de Crédito</div><div class="ft"><div class="fb" style="width:0%;background:#3FB68B" data-w="43.4"></div></div><div class="fv" style="color:#3FB68B">-0.35</div></div>
+        <div class="fr"><div class="fn">Contrato Semestral</div><div class="ft"><div class="fb" style="width:0%;background:#F5A623" data-w="36.2"></div></div><div class="fv" style="color:#F5A623">+0.29</div></div>
+        <div class="fr"><div class="fn">Hijos en casa</div><div class="ft"><div class="fb" style="width:0%;background:#F5A623" data-w="27.6"></div></div><div class="fv" style="color:#F5A623">+0.22</div></div>
+      </div>
+    </div>
+    <div style="margin-top:10px;font-size:10px;color:var(--muted)">(+) aumenta probabilidad de churn · (−) la reduce · magnitud = importancia relativa del coeficiente logístico</div>
+  </div>
+
+  <!-- ESCENARIOS -->
+  <div class="slbl">Escenarios predictivos — Próximos 12 meses</div>
+  <div class="two" style="margin-bottom:22px">
+
+    <!-- ESCENARIO MALO -->
+    <div class="card" style="border-color:rgba(224,82,82,.35)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <div style="background:rgba(224,82,82,.15);border:1px solid rgba(224,82,82,.3);border-radius:7px;padding:6px 12px;font-size:11px;font-weight:700;color:#E05252">⚠ ESCENARIO MALO</div>
+        <div style="font-size:11px;color:var(--muted)">Sin intervención</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px">
+        <div style="background:rgba(224,82,82,.08);border-radius:7px;padding:12px;text-align:center">
+          <div style="font-family:'DM Mono',monospace;font-size:22px;color:#E05252;font-weight:500">30.3%</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">Churn mes 12</div>
+        </div>
+        <div style="background:rgba(224,82,82,.08);border-radius:7px;padding:12px;text-align:center">
+          <div style="font-family:'DM Mono',monospace;font-size:22px;color:#E05252;font-weight:500">152</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">Bajas mes 12</div>
+        </div>
+        <div style="background:rgba(224,82,82,.08);border-radius:7px;padding:12px;text-align:center">
+          <div style="font-family:'DM Mono',monospace;font-size:22px;color:#E05252;font-weight:500">S/116K</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">Pérdida anual</div>
+        </div>
+      </div>
+      <canvas id="maloCanvas" width="440" height="150"></canvas>
+      <div style="margin-top:8px;font-size:10px;color:var(--muted)">
+        Proyección: churn crece +0.5 pp/mes sin acción · Pérdida mensual escala de S/ 8,717 → S/ 10,686
+      </div>
+    </div>
+
+    <!-- ESCENARIO PROMETEDOR -->
+    <div class="card" style="border-color:rgba(63,182,139,.35)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+        <div style="background:rgba(63,182,139,.15);border:1px solid rgba(63,182,139,.3);border-radius:7px;padding:6px 12px;font-size:11px;font-weight:700;color:#3FB68B">✅ ESCENARIO PROMETEDOR</div>
+        <div style="font-size:11px;color:var(--muted)">Con intervención</div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:14px">
+        <div style="background:rgba(63,182,139,.08);border-radius:7px;padding:12px;text-align:center">
+          <div style="font-family:'DM Mono',monospace;font-size:22px;color:#3FB68B;font-weight:500">15.7%</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">Churn mes 12</div>
+        </div>
+        <div style="background:rgba(63,182,139,.08);border-radius:7px;padding:12px;text-align:center">
+          <div style="font-family:'DM Mono',monospace;font-size:22px;color:#3FB68B;font-weight:500">78</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">Bajas mes 12</div>
+        </div>
+        <div style="background:rgba(63,182,139,.08);border-radius:7px;padding:12px;text-align:center">
+          <div style="font-family:'DM Mono',monospace;font-size:22px;color:#3FB68B;font-weight:500">S/30.8K</div>
+          <div style="font-size:10px;color:var(--muted);margin-top:3px">Ahorro vs malo</div>
+        </div>
+      </div>
+      <canvas id="promCanvas" width="440" height="150"></canvas>
+      <div style="margin-top:8px;font-size:10px;color:var(--muted)">
+        Campaña migración contractual + app · churn baja -0.83 pp/mes · Meta ≤ 15% al mes 12 · ROI 244%
+      </div>
+    </div>
+  </div>
+
+  <!-- NARRATIVA S→C→R -->
+  <div class="narr">
+    <div class="slbl" style="margin-bottom:0">Narrativa ejecutiva S → C → R</div>
+    <div class="scr-grid">
+      <div class="scr s">
+        <div class="scr-l">S</div>
+        <div class="scr-tit">Situación</div>
+        <div class="scr-txt">PetCare Perú opera con <strong>500 suscriptores</strong> generando <strong>S/ 35,272</strong> en ingresos mensuales. El 75.2% mantiene su suscripción; sin embargo, el 50.4% opera bajo contrato mensual, el segmento de mayor volatilidad, con adopción del app de apenas <strong>56.3%</strong>.</div>
+      </div>
+      <div class="scr c">
+        <div class="scr-l">C</div>
+        <div class="scr-tit">Complicación</div>
+        <div class="scr-txt">El <strong>24.8%</strong> canceló en el último período: pérdida de <strong>S/ 8,718/mes</strong>. Los clientes mensuales sin app alcanzan <strong>40.0% de churn</strong>. Sin acción, se proyecta pérdida acumulada de <strong>S/ 113,600</strong> en 12 meses.</div>
+      </div>
+      <div class="scr r">
+        <div class="scr-l">R</div>
+        <div class="scr-tit">Resolución</div>
+        <div class="scr-txt">Campaña de migración contractual y activación del app antes del <strong>31 dic 2025</strong>. Meta: <strong>churn ≤ 15%</strong>. Recuperación estimada: <strong>S/ 3,445/mes</strong> → <strong>S/ 41,336/año</strong> · ROI 244%.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PREDICTOR -->
+  <div class="slbl">Predictor interactivo de churn</div>
+  <div class="pred-card">
+    <div style="font-size:12px;font-weight:600;color:var(--text);margin-bottom:16px">Ingresa los datos del cliente para predecir su probabilidad de abandono</div>
+    <div class="pgrid">
+      <div class="fg"><label>Tipo de contrato</label><select id="pc"><option>Mensual</option><option>Semestral</option><option>Anual</option></select></div>
+      <div class="fg"><label>Plan alimentación</label><select id="pp"><option>Básico</option><option>Premium</option><option>Veterinario</option></select></div>
+      <div class="fg"><label>Tipo de mascota</label><select id="pm"><option>Perro</option><option>Gato</option><option>Ambos</option></select></div>
+      <div class="fg"><label>Meses suscrito</label><input type="number" id="pme" value="12" min="1" max="72"/></div>
+      <div class="fg"><label>Cargo mensual (S/)</label><input type="number" id="pca" value="70" min="20" max="200"/></div>
+      <div class="fg"><label>Método de pago</label><select id="ppa"><option>Tarjeta de crédito</option><option>Débito automático</option><option>Yape/Plin</option><option>Transferencia bancaria</option></select></div>
+      <div class="fg"><label>App de seguimiento</label><select id="pap"><option>Sí</option><option>No</option></select></div>
+      <div class="fg"><label>Delivery express</label><select id="pdl"><option>No</option><option>Sí</option></select></div>
+      <div class="fg"><label>Consulta veterinaria</label><select id="pco"><option>No</option><option>Sí</option></select></div>
+    </div>
+    <button class="pbtn" onclick="doPred()">🔮 Predecir churn</button>
+    <div id="pres" class="pres">
+      <div class="prow">
+        <div id="ppct" class="ppct">0%</div>
+        <div style="flex:1">
+          <div class="pgtr"><div id="pgf" class="pgf" style="width:0%"></div></div>
+          <div id="pverd" class="pverd"></div>
+          <div style="font-size:11px;color:var(--muted)" id="psub"></div>
+        </div>
+      </div>
+      <div class="pfact" id="pfact"></div>
+    </div>
+  </div>
+
+</div>
+<footer>PetCare Perú · CRISP-DM · USIL — Análisis y Visualización de Datos 2026-1 · Dr. José Herrera · n=500 · petshop_churn.csv</footer>
+
+<script>
+// ── DATASET FILTRABLE ──
+const DATA = {
+  'Todos|Todos|Todos|Todos':   {n:500,churn:124,rate:24.8,ingrRisk:8718},
+  'Mensual|Todos|Todos|Todos': {n:252,churn:88,rate:34.9,ingrRisk:6192},
+  'Semestral|Todos|Todos|Todos':{n:147,churn:27,rate:18.4,ingrRisk:1902},
+  'Anual|Todos|Todos|Todos':   {n:101,churn:9,rate:8.9,ingrRisk:624},
+  'Todos|Básico|Todos|Todos':  {n:226,churn:62,rate:27.4,ingrRisk:4364},
+  'Todos|Premium|Todos|Todos': {n:200,churn:35,rate:17.5,ingrRisk:2464},
+  'Todos|Veterinario|Todos|Todos':{n:74,churn:27,rate:36.5,ingrRisk:1902},
+  'Todos|Todos|Perro|Todos':   {n:280,churn:74,rate:26.4,ingrRisk:5208},
+  'Todos|Todos|Gato|Todos':    {n:140,churn:34,rate:24.3,ingrRisk:2394},
+  'Todos|Todos|Ambos|Todos':   {n:80,churn:16,rate:20.0,ingrRisk:1126},
+  'Todos|Todos|Todos|Sí':      {n:275,churn:57,rate:20.7,ingrRisk:4018},
+  'Todos|Todos|Todos|No':      {n:225,churn:67,rate:29.8,ingrRisk:4700},
+  'Mensual|Todos|Todos|No':    {n:110,churn:44,rate:40.0,ingrRisk:3098},
+  'Mensual|Veterinario|Todos|Todos':{n:39,churn:20,rate:51.3,ingrRisk:1408},
+};
+
+const planData = {
+  'Todos':    [{l:'Básico',r:27.4,w:54.8,c:'#F5A623'},{l:'Premium',r:17.5,w:35,c:'#3FB68B'},{l:'Veterinario',r:36.5,w:73,c:'#E05252'}],
+  'Mensual':  [{l:'Básico',r:35.7,w:71.4,c:'#E05252'},{l:'Premium',r:27.6,w:55.2,c:'#F5A623'},{l:'Veterinario',r:51.3,w:100,c:'#E05252'}],
+  'Semestral':[{l:'Básico',r:21.7,w:43.4,c:'#F5A623'},{l:'Premium',r:10.5,w:21,c:'#3FB68B'},{l:'Veterinario',r:28.6,w:57.2,c:'#F5A623'}],
+  'Anual':    [{l:'Básico',r:14.3,w:28.6,c:'#3FB68B'},{l:'Premium',r:4.4,w:8.8,c:'#3FB68B'},{l:'Veterinario',r:7.1,w:14.2,c:'#3FB68B'}],
+};
+
+function getKey(c,p,m,a){ return `${c}|${p}|${m}|${a}`; }
+
+function applyFilter(){
+  const c=document.getElementById('f_contrato').value;
+  const p=document.getElementById('f_plan').value;
+  const m=document.getElementById('f_mascota').value;
+  const a=document.getElementById('f_app').value;
+
+  const key = getKey(c,p,m,a);
+  const d = DATA[key] || DATA['Todos|Todos|Todos|Todos'];
+  const ret = (100 - d.rate).toFixed(1);
+
+  document.getElementById('k1v').textContent = d.rate.toFixed(1)+'%';
+  document.getElementById('k1s').textContent = `${d.churn} de ${d.n} clientes`;
+  document.getElementById('k2v').textContent = `S/ ${d.ingrRisk.toLocaleString()}`;
+  document.getElementById('k4v').textContent = ret+'%';
+  document.getElementById('k4s').textContent = `${d.n - d.churn} clientes retenidos`;
+  document.getElementById('filter-note').textContent = `Mostrando: ${d.n} clientes · churn ${d.rate.toFixed(1)}%`;
+
+  // Update plan bars
+  const pd = planData[c] || planData['Todos'];
+  ['pb1','pb2','pb3'].forEach((id,i)=>{
+    document.getElementById(id+'l').textContent = pd[i].l;
+    document.getElementById(id+'r').textContent = pd[i].r.toFixed(1)+'%';
+    const el = document.getElementById(id);
+    el.style.background = pd[i].c;
+    setTimeout(()=>{ el.style.width = pd[i].w+'%'; }, 100);
+  });
+
+  // Update contract bars based on selection
+  const crates = c==='Todos'?[34.9,18.4,8.9]:[34.9,18.4,8.9]; // keep global for reference
+  ['b1','b2','b3'].forEach((id,i)=>{
+    const el = document.getElementById(id);
+    const vals=[{r:34.9,w:69.8,c:'#E05252'},{r:18.4,w:36.8,c:'#F5A623'},{r:8.9,w:17.8,c:'#3FB68B'}];
+    document.getElementById(id+'r').textContent = vals[i].r+'%';
+    el.style.background=vals[i].c;
+    setTimeout(()=>{ el.style.width=vals[i].w+'%'; }, 100);
+  });
+}
+
+// ── ANIMATE BARS ──
+document.addEventListener('DOMContentLoaded',()=>{
+  setTimeout(()=>{
+    document.querySelectorAll('.bf[data-w],.fb[data-w]').forEach(el=>{
+      el.style.width=el.dataset.w+'%';
+    });
+  },300);
+  drawROC();
+  drawTrend();
+  drawScenario('maloCanvas',[24.8,25.3,25.8,26.3,26.8,27.3,27.8,28.3,28.8,29.3,29.8,30.3],'#E05252');
+  drawScenario('promCanvas',[24.8,24.0,23.1,22.3,21.5,20.7,19.8,19.0,18.2,17.3,16.5,15.7],'#3FB68B');
+});
+
+// ── TREND LINE CHART ──
+function drawTrend(){
+  const canvas=document.getElementById('trendCanvas');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height,pl=40,pr=16,pt=16,pb=32;
+  const iW=W-pl-pr,iH=H-pt-pb;
+
+  const labels=['0-6','7-12','13-18','19-24','25-30','31-36','37-42','43-48','49-54','55-60','61-66','67-72'];
+  const values=[30.0,31.8,26.1,20.0,22.9,23.8,39.5,17.8,20.5,18.8,32.4,19.5];
+  const baseline=24.8;
+  const maxV=45,minV=0;
+
+  ctx.fillStyle='#1C2333';
+  ctx.beginPath();ctx.roundRect(0,0,W,H,7);ctx.fill();
+
+  // Grid lines
+  ctx.strokeStyle='#30363D';ctx.lineWidth=.8;ctx.setLineDash([3,3]);
+  [0,10,20,30,40].forEach(v=>{
+    const y=pt+iH-(v-minV)/(maxV-minV)*iH;
+    ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(W-pr,y);ctx.stroke();
+    ctx.fillStyle='#8B949E';ctx.font='8px DM Mono,monospace';
+    ctx.fillText(v+'%',2,y+3);
+  });
+  ctx.setLineDash([]);
+
+  // Baseline
+  ctx.strokeStyle='rgba(245,166,35,.5)';ctx.lineWidth=1;ctx.setLineDash([4,4]);
+  const by=pt+iH-(baseline-minV)/(maxV-minV)*iH;
+  ctx.beginPath();ctx.moveTo(pl,by);ctx.lineTo(W-pr,by);ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='#F5A623';ctx.font='8px DM Mono,monospace';
+  ctx.fillText('24.8% global',W-pr-54,by-3);
+
+  // Area fill
+  const pts=values.map((v,i)=>({
+    x: pl + i/(labels.length-1)*iW,
+    y: pt + iH - (v-minV)/(maxV-minV)*iH
+  }));
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x,pt+iH);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x,pt+iH);
+  ctx.closePath();
+  ctx.fillStyle='rgba(63,182,139,0.08)';ctx.fill();
+
+  // Line
+  ctx.strokeStyle='#3FB68B';ctx.lineWidth=2.2;ctx.lineJoin='round';
+  ctx.beginPath();
+  pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+  ctx.stroke();
+
+  // Dots + labels
+  pts.forEach((p,i)=>{
+    const isHigh=values[i]>baseline+4;
+    ctx.fillStyle=isHigh?'#E05252':'#3FB68B';
+    ctx.beginPath();ctx.arc(p.x,p.y,4,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#8B949E';ctx.font='7px DM Mono,monospace';
+    ctx.fillText(labels[i],p.x-8,pt+iH+11);
+  });
+}
+
+// ── ROC CURVE ──
+function drawROC(){
+  const canvas=document.getElementById('rocCanvas');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height,p=24;
+  ctx.fillStyle='#1C2333';ctx.beginPath();ctx.roundRect(0,0,W,H,6);ctx.fill();
+  ctx.strokeStyle='#30363D';ctx.lineWidth=.8;ctx.setLineDash([3,3]);
+  [.25,.5,.75].forEach(v=>{
+    const x=p+v*(W-2*p),y=H-p-v*(H-2*p);
+    ctx.beginPath();ctx.moveTo(x,H-p);ctx.lineTo(x,p);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(p,y);ctx.lineTo(W-p,y);ctx.stroke();
+  });
+  ctx.setLineDash([]);
+  ctx.strokeStyle='#444';ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(p,H-p);ctx.lineTo(W-p,p);ctx.stroke();
+  const pts=[[0,0],[0,.042],[0,.208],[.04,.208],[.105,.292],[.105,.333],[.184,.333],[.184,.375],[.25,.417],[.303,.417],[.303,.458],[.316,.5],[.355,.5],[.355,.542],[.368,.542],[.395,.583],[.395,.667],[.434,.667],[.434,.708],[.447,.75],[.553,.75],[.553,.792],[.566,.833],[.592,.833],[.592,.875],[.697,.875],[.724,.917],[.724,.958],[.882,.958],[1,1]];
+  ctx.beginPath();ctx.moveTo(p,H-p);
+  pts.forEach(([fx,fy])=>ctx.lineTo(p+fx*(W-2*p),H-p-fy*(H-2*p)));
+  ctx.lineTo(W-p,H-p);ctx.closePath();ctx.fillStyle='rgba(63,182,139,.1)';ctx.fill();
+  ctx.strokeStyle='#3FB68B';ctx.lineWidth=2;ctx.beginPath();
+  pts.forEach(([fx,fy],i)=>{const x=p+fx*(W-2*p),y=H-p-fy*(H-2*p);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
+  ctx.stroke();
+  ctx.fillStyle='#8B949E';ctx.font='8px DM Mono,monospace';
+  ctx.fillText('FPR',W/2-8,H-4);
+  ctx.save();ctx.translate(8,H/2);ctx.rotate(-Math.PI/2);ctx.fillText('TPR',0,0);ctx.restore();
+  ctx.fillStyle='#3FB68B';ctx.font='bold 9px DM Mono,monospace';ctx.fillText('AUC=0.68',W-62,p+14);
+}
+
+// ── ESCENARIOS ──
+function drawScenario(canvasId, rates, color, label){
+  const canvas=document.getElementById(canvasId);
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+  const pl=36,pr=12,pt=14,pb=28,iW=W-pl-pr,iH=H-pt-pb;
+  const minV=10,maxV=35;
+  const months=['M1','M2','M3','M4','M5','M6','M7','M8','M9','M10','M11','M12'];
+
+  ctx.fillStyle='#1C2333';ctx.beginPath();ctx.roundRect(0,0,W,H,6);ctx.fill();
+
+  // grid
+  ctx.strokeStyle='#30363D';ctx.lineWidth=.7;ctx.setLineDash([2,3]);
+  [15,20,25,30,35].forEach(v=>{
+    const y=pt+iH-(v-minV)/(maxV-minV)*iH;
+    ctx.beginPath();ctx.moveTo(pl,y);ctx.lineTo(W-pr,y);ctx.stroke();
+    ctx.fillStyle='#8B949E';ctx.font='7px DM Mono,monospace';
+    ctx.fillText(v+'%',1,y+3);
+  });
+  ctx.setLineDash([]);
+
+  // baseline 24.8%
+  const by=pt+iH-(24.8-minV)/(maxV-minV)*iH;
+  ctx.strokeStyle='rgba(245,166,35,.4)';ctx.lineWidth=1;ctx.setLineDash([3,3]);
+  ctx.beginPath();ctx.moveTo(pl,by);ctx.lineTo(W-pr,by);ctx.stroke();
+  ctx.setLineDash([]);
+
+  const pts=rates.map((v,i)=>({
+    x:pl+i/(rates.length-1)*iW,
+    y:pt+iH-(v-minV)/(maxV-minV)*iH
+  }));
+
+  // area
+  ctx.beginPath();ctx.moveTo(pts[0].x,pt+iH);
+  pts.forEach(p=>ctx.lineTo(p.x,p.y));
+  ctx.lineTo(pts[pts.length-1].x,pt+iH);ctx.closePath();
+  ctx.fillStyle=color.replace(')',',0.1)').replace('rgb','rgba');ctx.fill();
+
+  // line
+  ctx.strokeStyle=color;ctx.lineWidth=2;ctx.lineJoin='round';
+  ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+  ctx.stroke();
+
+  // dots
+  pts.forEach((p,i)=>{
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#8B949E';ctx.font='7px DM Mono,monospace';
+    ctx.fillText(months[i],p.x-6,pt+iH+10);
+  });
+
+  // value labels first and last
+  ctx.fillStyle=color;ctx.font='bold 8px DM Mono,monospace';
+  ctx.fillText(rates[0]+'%',pts[0].x+4,pts[0].y-4);
+  ctx.fillText(rates[11]+'%',pts[11].x-20,pts[11].y-4);
+}
+
+// ── PREDICTOR ──
+const COEFS=[-0.107128,0.089754,0.22126,0.255108,-0.064265,0.020012,-0.172248,-0.098141,0.100752,-0.394026,-0.127619,0.042837,-0.011769,0.08811,-0.143777,0.614869,0.801787,0.290376,-0.347593,-0.047109,-0.193068,0.165389,0.252785];
+const MEANS=[0.18,0.48,0.2875,0.4625,0.1825,0.2675,0.55,0.675,36.655,70.4756,2527.747,0.4325,0.295,0.5625,0.4,0.1425,0.4975,0.2925,0.3375,0.1425,0.34,0.2775,0.3725];
+const STDS=[0.3842,0.4996,0.4526,0.4986,0.3863,0.4427,0.4975,0.4684,20.5586,27.0023,1867.653,0.4954,0.456,0.4961,0.4899,0.3496,0.5,0.4549,0.4729,0.3496,0.4737,0.4478,0.4835];
+const INTERC=-1.316331;
+
+function doPred(){
+  const co=document.getElementById('pc').value,pl=document.getElementById('pp').value,
+    ma=document.getElementById('pm').value,me=parseFloat(document.getElementById('pme').value)||12,
+    ca=parseFloat(document.getElementById('pca').value)||70,
+    pa=document.getElementById('ppa').value,ap=document.getElementById('pap').value,
+    dl=document.getElementById('pdl').value,cv=document.getElementById('pco').value;
+  const x=[0,0,0,dl==='Sí'?1:0,0,0,ap==='Sí'?1:0,1,me,ca,ca*me,0,
+    ma==='Gato'?1:0,ma==='Perro'?1:0,pl==='Premium'?1:0,pl==='Veterinario'?1:0,
+    co==='Mensual'?1:0,co==='Semestral'?1:0,pa==='Tarjeta de crédito'?1:0,
+    pa==='Transferencia bancaria'?1:0,pa==='Yape/Plin'?1:0,cv==='Sí'?1:0,0];
+  const xs=x.map((v,i)=>(v-MEANS[i])/STDS[i]);
+  let z=INTERC;xs.forEach((v,i)=>z+=v*COEFS[i]);
+  const prob=1/(1+Math.exp(-z)),pct=Math.round(prob*100);
+  const hi=prob>=0.35;
+  const facts=[];
+  if(co==='Mensual')facts.push('Contrato mensual (+)');
+  if(pl==='Veterinario')facts.push('Plan veterinario (+)');
+  if(ap==='No')facts.push('Sin app de seguimiento (+)');
+  if(dl==='Sí')facts.push('Delivery express (+)');
+  if(pa==='Tarjeta de crédito')facts.push('Tarjeta de crédito (−)');
+  if(co==='Anual')facts.push('Contrato anual — protector (−)');
+  if(ca>90)facts.push('Cargo alto — protector (−)');
+  const r=document.getElementById('pres');
+  r.className='pres show '+(hi?'hi':'lo');
+  document.getElementById('ppct').textContent=pct+'%';
+  document.getElementById('pgf').style.width=Math.min(pct,100)+'%';
+  document.getElementById('pverd').textContent=hi?'⚠️ Riesgo ALTO de abandono':'✅ Riesgo BAJO de abandono';
+  document.getElementById('psub').textContent=hi?'Se recomienda acción de retención inmediata':'Cliente dentro del rango de retención esperado';
+  document.getElementById('pfact').innerHTML='<strong style="color:var(--muted)">Factores detectados:</strong> '
+    +(facts.length?facts.map(f=>`<span class="ptag">${f}</span>`).join(''):'<span class="ptag">Sin factores de riesgo relevantes</span>');
+}
+</script>
+</body>
+</html>
